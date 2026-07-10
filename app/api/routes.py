@@ -6,17 +6,17 @@ from fastapi import (
 )
 
 from app.core.config import UPLOAD_DIR
+from app.core.logger import logger
 from app.storage.storage_service import (
     save_uploaded_file,
     delete_uploaded_file,
 )
+from app.schemas.transcription import TranscriptionResponse
 from app.services.whisper_service import transcribe_audio
 from app.utils.file_manager import (
     generate_safe_filename,
     is_allowed_file,
 )
-
-from app.schemas.transcription import TranscriptionResponse
 
 router = APIRouter(tags=["Speech To Text"])
 
@@ -31,21 +31,28 @@ def health():
     summary="Transcribe an audio file",
     response_model=TranscriptionResponse,
 )
-
-async def transcribe_audio_endpoint(
+async def transcribe(
     file: UploadFile = File(...)
 ):
-    """
-    Upload an audio file and return its transcription.
-    """
+    logger.info(
+        "Received transcription request: filename=%s",
+        file.filename,
+    )
 
     if not file.filename:
+        logger.warning("Request rejected: missing filename.")
+
         raise HTTPException(
             status_code=400,
             detail="Filename is missing.",
         )
 
     if not is_allowed_file(file.filename):
+        logger.warning(
+            "Unsupported file format: %s",
+            file.filename,
+        )
+
         raise HTTPException(
             status_code=400,
             detail="Unsupported audio format.",
@@ -54,18 +61,45 @@ async def transcribe_audio_endpoint(
     safe_filename = generate_safe_filename(file.filename)
     file_path = UPLOAD_DIR / safe_filename
 
+    save_uploaded_file(
+        file=file,
+        destination=file_path,
+    )
+
+    logger.info(
+        "File uploaded successfully: %s",
+        safe_filename,
+    )
+
     try:
-        save_uploaded_file(
-            file=file,
-            destination=file_path,
+        logger.info(
+            "Starting transcription: %s",
+            safe_filename,
         )
 
         text = transcribe_audio(str(file_path))
 
-        return {
-            "filename": safe_filename,
-            "transcription": text,
-        }
+        logger.info(
+            "Transcription completed successfully: %s",
+            safe_filename,
+        )
+
+    except Exception:
+        logger.exception(
+            "Transcription failed: %s",
+            safe_filename,
+        )
+        raise
 
     finally:
         delete_uploaded_file(file_path)
+
+        logger.info(
+            "Temporary file deleted: %s",
+            safe_filename,
+        )
+
+    return {
+        "filename": safe_filename,
+        "transcription": text,
+    }
