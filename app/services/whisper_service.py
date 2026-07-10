@@ -14,10 +14,10 @@ def transcribe_audio(file_path: str) -> str:
     """
     Transcribe an audio file using Whisper.
     """
+
     logger.info(
-        "Transcription completed: file=%s duration=%.2fs",
+        "Starting transcription for file: %s",
         file_path,
-        elapsed_time,
     )
 
     start_time = time.perf_counter()
@@ -27,8 +27,8 @@ def transcribe_audio(file_path: str) -> str:
 
         elapsed_time = time.perf_counter() - start_time
 
-        logger.exception(
-            "Transcription failed: file=%s duration=%.2fs",
+        logger.info(
+            "Transcription completed: file=%s duration=%.2fs",
             file_path,
             elapsed_time,
         )
@@ -39,7 +39,8 @@ def transcribe_audio(file_path: str) -> str:
         elapsed_time = time.perf_counter() - start_time
 
         logger.exception(
-            "Whisper transcription failed after %.2f seconds.",
+            "Transcription failed: file=%s duration=%.2fs",
+            file_path,
             elapsed_time,
         )
 
