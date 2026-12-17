@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import shutil
 
@@ -6,7 +7,7 @@ from fastapi import UploadFile
 
 def save_uploaded_file(
     file: UploadFile,
-    destination: Path
+    destination: Path,
 ) -> Path:
     """
     Save an uploaded file to the specified destination.
@@ -19,8 +20,14 @@ def save_uploaded_file(
         Path: Saved file path.
     """
 
-    with destination.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    try:
+        with destination.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+    except Exception:
+        if destination.exists():
+            destination.unlink()
+        raise
 
     return destination
 
