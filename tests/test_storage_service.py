@@ -61,3 +61,10 @@ def test_delete_uploaded_file_success(tmp_path):
     delete_uploaded_file(file_path)
 
     assert not file_path.exists()
+
+def test_delete_uploaded_file_not_found(tmp_path):
+    file_path = tmp_path / "missing-audio.wav"
+
+    delete_uploaded_file(file_path)
+
+    assert not file_path.exists()
