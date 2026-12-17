@@ -118,3 +118,42 @@ def test_transcribe_failure_cleanup(
     mock_save.assert_called_once()
     mock_transcribe.assert_called_once()
     mock_delete.assert_called_once()
+
+@patch("app.api.routes.transcribe_audio")
+@patch("app.api.routes.delete_uploaded_file")
+@patch("app.api.routes.save_uploaded_file")
+@patch("app.api.routes.generate_safe_filename")
+def test_transcribe_success_cleanup_failure(
+    mock_filename,
+    mock_save,
+    mock_delete,
+    mock_transcribe,
+):
+    mock_filename.return_value = "test-audio.wav"
+    mock_transcribe.return_value = "Hello World"
+
+    mock_delete.side_effect = PermissionError(
+        "Permission denied"
+    )
+
+    response = client.post(
+        "/transcribe",
+        files={
+            "file": (
+                "audio.wav",
+                b"fake audio content",
+                "audio/wav",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "filename": "test-audio.wav",
+        "transcription": "Hello World",
+    }
+
+    mock_save.assert_called_once()
+    mock_transcribe.assert_called_once()
+    mock_delete.assert_called_once()

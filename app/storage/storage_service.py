@@ -4,6 +4,7 @@ import shutil
 
 from fastapi import UploadFile
 
+from app.core.logger import logger
 
 def save_uploaded_file(
     file: UploadFile,
@@ -11,34 +12,33 @@ def save_uploaded_file(
 ) -> Path:
     """
     Save an uploaded file to the specified destination.
-
-    Args:
-        file: Uploaded file received from FastAPI.
-        destination: Target path for saving the file.
-
-    Returns:
-        Path: Saved file path.
     """
-
     try:
         with destination.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
     except Exception:
-        if destination.exists():
-            destination.unlink()
+        try:
+            if destination.exists():
+                destination.unlink()
+        except OSError:
+            pass
+
         raise
 
     return destination
 
-
 def delete_uploaded_file(file_path: Path) -> None:
     """
     Delete a temporary uploaded file.
-
-    Args:
-        file_path: Path of the file to remove.
     """
+    try:
+        if file_path.exists():
+            file_path.unlink()
 
-    if file_path.exists():
-        file_path.unlink()
+    except OSError:
+        logger.exception(
+            "Failed to delete temporary file: %s",
+            file_path,
+        )
+        raise

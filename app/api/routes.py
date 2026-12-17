@@ -92,12 +92,20 @@ async def transcribe(
         raise
 
     finally:
-        delete_uploaded_file(file_path)
+        try:
+            delete_uploaded_file(file_path)
 
-        logger.info(
-            "Temporary file deleted: %s",
-            safe_filename,
-        )
+        except OSError:
+            # The storage service already logs the cleanup failure.
+            # Do not let cleanup failure hide the transcription result
+            # or the original transcription exception.
+            pass
+
+        else:
+            logger.info(
+                "Temporary file deleted: %s",
+                safe_filename,
+            )
 
     return {
         "filename": safe_filename,

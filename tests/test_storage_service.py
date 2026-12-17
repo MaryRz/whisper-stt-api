@@ -1,14 +1,13 @@
-
-from unittest.mock import MagicMock, patch
+from pathlib import Path
 from io import BytesIO
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 from app.storage.storage_service import (
     save_uploaded_file,
     delete_uploaded_file,
 )
-
-from app.storage.storage_service import save_uploaded_file
 
 
 def test_save_uploaded_file_failure_cleanup(tmp_path):
@@ -68,3 +67,15 @@ def test_delete_uploaded_file_not_found(tmp_path):
     delete_uploaded_file(file_path)
 
     assert not file_path.exists()
+
+def test_delete_uploaded_file_failure(tmp_path):
+    file_path = tmp_path / "test.wav"
+    file_path.write_bytes(b"audio data")
+
+    with patch.object(
+        Path,
+        "unlink",
+        side_effect=PermissionError("Permission denied"),
+    ):
+        with pytest.raises(PermissionError):
+            delete_uploaded_file(file_path)
