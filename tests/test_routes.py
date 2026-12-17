@@ -5,7 +5,10 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(
+    app,
+    raise_server_exceptions=False,
+)
 
 
 def test_health():
@@ -46,6 +49,70 @@ def test_transcribe_success(
     assert response.json() == {
         "filename": "test-audio.wav",
         "transcription": "Hello World",
+    }
+
+    mock_save.assert_called_once()
+    mock_transcribe.assert_called_once()
+    mock_delete.assert_called_once()
+
+
+@patch("app.api.routes.transcribe_audio")
+@patch("app.api.routes.save_uploaded_file")
+def test_transcribe_invalid_file(
+    mock_save,
+    mock_transcribe,
+):
+    response = client.post(
+        "/transcribe",
+        files={
+            "file": (
+                "document.txt",
+                b"this is not an audio file",
+                "text/plain",
+            )
+        },
+    )
+
+    assert response.status_code == 400
+
+    assert response.json() == {
+        "detail": "Unsupported audio format."
+    }
+
+    mock_save.assert_not_called()
+    mock_transcribe.assert_not_called()
+
+@patch("app.api.routes.transcribe_audio")
+@patch("app.api.routes.delete_uploaded_file")
+@patch("app.api.routes.save_uploaded_file")
+@patch("app.api.routes.generate_safe_filename")
+def test_transcribe_failure_cleanup(
+    mock_filename,
+    mock_save,
+    mock_delete,
+    mock_transcribe,
+):
+    mock_filename.return_value = "test-audio.wav"
+
+    mock_transcribe.side_effect = RuntimeError(
+        "Whisper processing failed"
+    )
+
+    response = client.post(
+        "/transcribe",
+        files={
+            "file": (
+                "audio.wav",
+                b"fake audio content",
+                "audio/wav",
+            )
+        },
+    )
+
+    assert response.status_code == 500
+
+    assert response.json() == {
+        "detail": "An unexpected error occurred."
     }
 
     mock_save.assert_called_once()
