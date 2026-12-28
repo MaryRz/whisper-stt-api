@@ -1,9 +1,9 @@
-
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.storage.storage_service import UploadTooLargeError
 
 client = TestClient(
     app,
@@ -157,3 +157,26 @@ def test_transcribe_success_cleanup_failure(
     mock_save.assert_called_once()
     mock_transcribe.assert_called_once()
     mock_delete.assert_called_once()
+
+def test_transcribe_file_too_large():
+    with patch(
+        "app.api.routes.save_uploaded_file",
+        side_effect=UploadTooLargeError(
+            "Uploaded file exceeds the maximum allowed size."
+        ),
+    ):
+        response = client.post(
+            "/transcribe",
+            files={
+                "file": (
+                    "test.wav",
+                    b"fake audio content",
+                    "audio/wav",
+                )
+            },
+        )
+
+    assert response.status_code == 413
+    assert response.json() == {
+        "detail": "Uploaded file exceeds the maximum allowed size (25 MB)."
+    }

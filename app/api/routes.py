@@ -5,18 +5,21 @@ from fastapi import (
     HTTPException,
 )
 
-from app.core.config import UPLOAD_DIR
+from app.core.config import UPLOAD_DIR, MAX_UPLOAD_SIZE
 from app.core.logger import logger
 from app.storage.storage_service import (
     save_uploaded_file,
     delete_uploaded_file,
+    UploadTooLargeError,
 )
+
 from app.schemas.transcription import TranscriptionResponse
 from app.services.whisper_service import transcribe_audio
 from app.utils.file_manager import (
     generate_safe_filename,
     is_allowed_file,
 )
+
 
 router = APIRouter(tags=["Speech To Text"])
 
@@ -61,10 +64,22 @@ async def transcribe(
     safe_filename = generate_safe_filename(file.filename)
     file_path = UPLOAD_DIR / safe_filename
 
-    save_uploaded_file(
-        file=file,
-        destination=file_path,
-    )
+    try:
+        save_uploaded_file(
+            file=file,
+            destination=file_path,
+            max_size=MAX_UPLOAD_SIZE,
+        )
+
+    except UploadTooLargeError:
+        logger.warning(
+            "Upload rejected: file exceeds maximum size of %s bytes.",
+            MAX_UPLOAD_SIZE,
+        )
+        raise HTTPException(
+            status_code=413,
+            detail="Uploaded file exceeds the maximum allowed size (25 MB).",
+        )
 
     logger.info(
         "File uploaded successfully: %s",
