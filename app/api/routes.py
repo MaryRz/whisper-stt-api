@@ -20,6 +20,7 @@ from app.utils.file_manager import (
     is_allowed_file,
 )
 
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(tags=["Speech To Text"])
 
@@ -92,7 +93,10 @@ async def transcribe(
             safe_filename,
         )
 
-        text = transcribe_audio(str(file_path))
+        text = await run_in_threadpool(
+            transcribe_audio,
+            str(file_path),
+        )
 
         logger.info(
             "Transcription completed successfully: %s",
