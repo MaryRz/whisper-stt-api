@@ -1,4 +1,5 @@
 import time
+import threading
 import whisper
 
 from app.core.logger import logger
@@ -6,6 +7,7 @@ from app.core.logger import logger
 logger.info("Loading Whisper model...")
 
 model = whisper.load_model("base")
+model_lock = threading.Lock()
 
 logger.info("Whisper model loaded successfully.")
 
@@ -23,7 +25,8 @@ def transcribe_audio(file_path: str) -> str:
     start_time = time.perf_counter()
 
     try:
-        result = model.transcribe(file_path)
+        with model_lock:
+            result = model.transcribe(file_path)
 
         elapsed_time = time.perf_counter() - start_time
 
