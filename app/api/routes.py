@@ -15,6 +15,7 @@ from app.storage.storage_service import (
 
 from app.schemas.transcription import TranscriptionResponse
 from app.services.whisper_service import transcribe_audio
+from app.services.audio_validator import validate_audio_file
 from app.utils.file_manager import (
     generate_safe_filename,
     is_allowed_file,
@@ -88,6 +89,22 @@ async def transcribe(
     )
 
     try:
+        is_valid_audio = await run_in_threadpool(
+            validate_audio_file,
+            file_path,
+        )
+
+        if not is_valid_audio:
+            logger.warning(
+                "Audio validation rejected: %s",
+                safe_filename,
+            )
+
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or unsupported audio file.",
+            )
+
         logger.info(
             "Starting transcription: %s",
             safe_filename,
@@ -103,30 +120,43 @@ async def transcribe(
             safe_filename,
         )
 
+    except HTTPException:
+        raise
+
     except Exception:
         logger.exception(
-            "Transcription failed: %s",
+            "Audio processing failed: %s",
             safe_filename,
         )
         raise
 
+
     finally:
+
         try:
+
             delete_uploaded_file(file_path)
 
+
         except OSError:
-            # The storage service already logs the cleanup failure.
-            # Do not let cleanup failure hide the transcription result
-            # or the original transcription exception.
+
             pass
 
+
         else:
+
             logger.info(
+
                 "Temporary file deleted: %s",
+
                 safe_filename,
+
             )
 
     return {
+
         "filename": safe_filename,
+
         "transcription": text,
+
     }
